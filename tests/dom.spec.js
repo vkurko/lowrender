@@ -64,7 +64,13 @@ test('mistakes are explained', async ({page}) => {
             fail(() => mount(root, () => tags.p('x', a))),
             fail(() => mount(root, () => each(() => [1, 1], x => x, () => 'x'))),
             fail(() => mount(root, () => tags.p(() => computed(() => a.value = 2).value))),
-            fail(() => mount(root, () => tags.p(a.value)))
+            fail(() => mount(root, () => tags.p(a.value))),
+            fail(() => {
+                mount(root, () => each(() => [{id: 1, name: 'Ann'}], user => user.id, user => tags.i(user.name, () => user.name)));
+                // What is right gives no warning
+                mount(root, () => each(() => [{id: 1, name: 'Bob'}], user => user.id, user => tags.b(() => user.value.name)));
+                return root.lastChild.previousSibling.textContent;
+            })
         ];
     });
     expect(errors[0]).toContain('Use when(), swap() or each()');
@@ -72,7 +78,12 @@ test('mistakes are explained', async ({page}) => {
     expect(errors[2]).toContain('same key twice: 1');
     expect(errors[3]).toContain('A computed only calculates');
     expect(errors[4]).toBe('no error');
+    expect(errors[5]).toBe('no error');
     expect(warnings.join()).toContain('is read at');
+    let items = warnings.filter(text => text.includes('the item of each()'));
+    expect(items.length).toBe(1);
+    expect(items[0]).toContain('"name" is read from it at');
+    expect(items[0]).toContain('item.value.name');
 });
 
 test('nothing is left after the content is removed', async ({page}) => {

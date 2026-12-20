@@ -39,8 +39,9 @@ Before writing code that uses lowrender, read node_modules/lowrender/AGENTS.md
 1. A component is a function that is called once. It creates signals and returns DOM elements. It never runs again.
 2. What can change is a `signal()` or a `computed()`, and it is read as `x.value`.
    State shared by many components can be a `store()`, whose properties are read as usual: `state.count`.
-3. A property or a text that has to stay up to date is given as a function: `class: () => open.value && 'open'`,
-   `() => count.value`. A value given without a function is read once and never updates.
+3. **A property or a text that has to stay up to date is given as a function**: `class: () => open.value && 'open'`,
+   `() => count.value`. A value given without a function is read once and never updates: `p(count.value)` shows
+   the first value forever. This is not JSX, nothing re-renders. It is the most common mistake here.
    The exception is `on...`: a function there is an event handler.
 4. Elements appear and disappear only through `when()`, `swap()` and `each()`.
 5. Props that can change are passed as signals or as functions, not as values. There is no context: pass what is needed.
@@ -295,6 +296,10 @@ mount(document.body, () => ul(
 users.value = [{id: 2, name: 'Bob'}, {id: 1, name: 'Anna'}];   // the two elements swap, the text of one updates
 ```
 
+**The item is a signal, not the object itself**: write `user.value.name`, not `user.name`. `user.name` is
+`undefined`, so it shows nothing and gives no error; dev mode warns: "the item of each() is a signal". The item is a signal because the element is kept when the
+list gets another object with the same key, and has to show the new one.
+
 For a list without identifiers use the index as the key: `each(() => list.value, (item, index) => index, ...)`.
 Keys must be different, the same key twice is an error.
 
@@ -473,6 +478,7 @@ mount(document.body, () => Chart({data: signal([1, 2, 3])}));
 | `let {count} = state` in a component, then `p(count)` | `p(() => state.count)` | Reading a property of a store is reading a signal |
 | `p(() => open.value ? span('a') : span('b'))` | `when(() => open.value, () => span('a'), () => span('b'))` | A function among the children returns text. Error: "Use when(), swap() or each() for elements" |
 | `div(count)` | `div(() => count.value)` | A signal is not a child. Error: "an object is given as a child" |
+| `each(..., user => li(user.name))` | `each(..., user => li(() => user.value.name))` | The content of `each()` gets a signal with the item. `user.name` is `undefined` and shows nothing. Dev mode warns: "the item of each() is a signal" |
 | `list.value.push(x)` | `list.value = [...list.value, x]` | A signal sees only a new value. Or keep the list in `store([])` |
 | `state.user.name = 'x'` with `state = store({user: {...}})` | `state.user = {...state.user, name: 'x'}` | A store watches only its own properties |
 | `Card({title: title.value})` for a title that changes | `Card({title})` and `() => title.value` inside | A value passed to a component is read once |

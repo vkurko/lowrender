@@ -126,6 +126,27 @@ dev.buildRead = signal => {
     }
 };
 
+/** The item that each() gives to the content is a signal, and reading a property of the object from it gives nothing */
+dev.item = item => new Proxy(item, {
+    get(target, prop) {
+        if (typeof prop === 'string' && !(prop in target) && prop !== 'then') {
+            let at = place(2);
+            if (!warned.has(at + prop)) {
+                warned.add(at + prop);
+                console.warn(
+                    `lowrender: the item of each() is a signal, "${prop}" is read from it at ${at} and is undefined. ` +
+                    `Read it from the value: item.value.${prop}`
+                );
+            }
+        }
+        return target[prop];
+    },
+    set(target, prop, value) {
+        target[prop] = value;
+        return true;
+    }
+});
+
 dev.describe = effect => `: ${name(effect)}\n${chain(effect).map(line => `    <- ${line}`).join('\n')}`;
 
 /** Why the element looks the way it does: its live properties, how many times and because of what they have updated */

@@ -1,6 +1,6 @@
 {
   "name": "lowrender",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A small UI library for widgets, without a compiler, made to be written and debugged by coding agents",
   "keywords": [
     "ui",

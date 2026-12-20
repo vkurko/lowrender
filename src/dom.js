@@ -1,7 +1,7 @@
 /**
  * DOM: real elements, created once. What can change is given as a function and is updated in place.
  */
-import {Scope, computed, currentScope, renderEffect, signal, untrack} from './signals.js';
+import {Scope, computed, currentScope, dev, renderEffect, signal, untrack} from './signals.js';
 
 /** let {div, button} = tags; div({class: 'a'}, 'text') */
 export const tags = new Proxy({}, {
@@ -262,7 +262,9 @@ export function each(list, key, content) {
                 } else {
                     let item = signal(values[i]);
                     let index = new Index(i);
-                    block = render(new Scope(scope), () => content(item, key, index));
+                    // Dev mode watches how the item is read
+                    let given = dev.item ? dev.item(item) : item;
+                    block = render(new Scope(scope), () => content(given, key, index));
                     block.item = item;
                     block.index = index;
                     block.at = i;
