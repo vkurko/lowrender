@@ -1,0 +1,53 @@
+{
+  "name": "lowrender",
+  "version": "0.1.0",
+  "description": "A small UI library for widgets, without a compiler, made to be written and debugged by coding agents",
+  "keywords": [
+    "ui",
+    "signals",
+    "reactive",
+    "widget",
+    "no-build",
+    "agents",
+    "llm"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vkurko/lowrender.git"
+  },
+  "homepage": "https://github.com/vkurko/lowrender#readme",
+  "bugs": "https://github.com/vkurko/lowrender/issues",
+  "type": "module",
+  "sideEffects": [
+    "./src/dev.js"
+  ],
+  "files": [
+    "src",
+    "AGENTS.md"
+  ],
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./dev": {
+      "types": "./src/dev.d.ts",
+      "default": "./src/dev.js"
+    }
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:types": "tsc -p tests/types",
+    "test:all": "vitest run && tsc -p tests/types && playwright test",
+    "prepublishOnly": "npm run test:all"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
