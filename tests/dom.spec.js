@@ -193,3 +193,111 @@ test('forms: values are properties, a select gets its value after its options', 
     expect(result.last).toEqual(['', '', 'a']);
     expect(result.log).toEqual(['capture 1']);
 });
+
+test('template() copies its content and sets the arguments, the result is the same as without it', async ({page}) => {
+    let result = await page.evaluate(() => {
+        let {a, b, div, i, input, li, span} = tags;
+        let {circle, svg} = svgTags;
+        let other = document.getElementById('b');
+        let tick = signal(0);
+        let clicks = signal(0);
+        let fail = fn => { try { fn(); return 'no error'; } catch (error) { return error.message; } };
+        let html = node => node.nodeType === 3 ? node.data : node.nodeType !== 1 ? [...node.childNodes].map(html).join('')
+            : `<${node.localName}${[...node.attributes].map(({name, value}) => ` ${name}="${value}"`).sort().join('')}>` +
+            `${[...node.childNodes].map(html).join('')}</${node.localName}>`;
+        // The same content is used as it is and as a template
+        let contents = [
+            (id, title, className, onclick, more, value, style) => li({class: className, 'data-id': id, style},
+                span({class: 'id', title: id}, id, ' ', id),
+                'static',
+                a({href: '#', onclick}, title),
+                div(div(), div({class: 'deep'}, more, i('after'))),
+                input({value, type: 'text'})
+            ),
+            (id, title) => svg({viewBox: '0 0 8 8'}, circle({r: id, cx: title})),
+            () => div({class: 'same'}, span('x'))
+        ];
+        let args = n => [
+            n,
+            () => `item ${n} ${tick.value}`,
+            () => tick.value % 2 === n % 2 ? ['on', 'row'] : 'row',
+            n % 2 ? () => clicks.value += n : [() => clicks.value += 10 * n, {once: true}],
+            [() => null, () => 'text', () => () => tick.value + n, () => b(n), () => when(() => tick.value % 2, () => i('odd')),
+                () => [span(n)], () => undefined, () => false][n](),
+            n % 2 ? 'v' + n : () => 'v' + tick.value,
+            n % 2 ? {color: 'red'} : () => ({top: tick.value + 'px'})
+        ];
+        let mistakes = [];
+        let created = 0;
+        let createElement = document.createElement;
+        for (let content of contents) {
+            let Template = template(content);
+            let count = createElement.call(document, 'div');
+            document.createElement = function (name) {
+                created++;
+                return createElement.call(this, name);
+            };
+            let unmount = mount(root, () => [0, 1, 2, 3, 4, 5, 6, 7].map(n => Template(...args(n))));
+            document.createElement = createElement;
+            let unmountOther = mount(other, () => [0, 1, 2, 3, 4, 5, 6, 7].map(n => content(...args(n))));
+            let check = step => {
+                flush();
+                let [x, y] = [root, other].map(el => html(el) + [...el.querySelectorAll('input')].map(el => el.value));
+                if (x.replace('id="a"', '') !== y.replace('id="b"', '')) {
+                    mistakes.push(`${step}:\n${x}\n${y}`);
+                }
+            };
+            check('built');
+            tick.value++;
+            check('updated');
+            for (let step of ['clicked', 'clicked again']) {
+                let counts = [root, other].map(el => {
+                    clicks.value = 0;
+                    el.querySelectorAll('a').forEach(a => a.click());
+                    return clicks.value;
+                });
+                if (counts[0] !== counts[1] || contents[0] === content && !counts[0]) {
+                    mistakes.push(`${step}: ${counts}`);
+                }
+            }
+            unmount();
+            unmountOther();
+            tick.value++;
+            flush();
+            if (root.innerHTML || other.innerHTML) {
+                mistakes.push('something is left');
+            }
+        }
+        // Only b(n) and span(n) of the arguments, for each of the three contents
+        if (created !== 6) {
+            mistakes.push(`${created} elements were created instead of being copied`);
+        }
+        return [
+            mistakes,
+            fail(() => template(id => div({id: 'row-' + id}))),
+            fail(() => template(className => div({class: ['row', className]}))),
+            fail(() => template(() => div(() => tick.value))),
+            fail(() => template(() => div({title: () => tick.value}))),
+            fail(() => template(() => div(when(() => tick.value, () => 'x')))),
+            fail(() => template(id => [div(id)])),
+            fail(() => template(id => { div(id); return div(); })),
+            fail(() => div(template(id => div(id))({}))),
+            // The mistakes leave nothing behind
+            fail(() => { mount(root, () => div(span('x'), 'y')); return root.innerHTML; })
+        ];
+    });
+    let argument = 'lowrender: an argument of template() can only be given as a child or as a property';
+    let changes = 'lowrender: template() makes one element, and what changes in it is given in the arguments of the template';
+    expect(result).toEqual([
+        [],
+        argument,
+        argument,
+        changes,
+        changes,
+        changes,
+        changes,
+        'lowrender: an argument of template() is given to an element that is not in the template',
+        'lowrender: an object is given as a child. Read the .value of a signal in a function: () => x.value',
+        'no error'
+    ]);
+});

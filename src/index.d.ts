@@ -32,4 +32,6 @@ export const svgTags: {[K in keyof SVGElementTagNameMap]: Tag<SVGElementTagNameM
 export function when(condition: () => unknown, content: () => Child, otherwise?: () => Child): Node;
 export function swap<T>(value: () => T, content: (value: T) => Child): Node;
 export function each<T>(list: () => Iterable<T>, key: (item: T, index: number) => unknown, content: (item: Computed<T>, key: any, index: Computed<number>) => Child): Node;
+/** The content is built once with placeholders instead of the arguments, each call copies it and sets the arguments */
+export function template<A extends unknown[], E extends Element>(content: (...args: A) => E): (...args: A) => E;
 export function mount(target: Element | ShadowRoot | DocumentFragment, content: () => Child): () => void;

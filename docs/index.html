@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>lowrender.js: a small UI runtime written for coding agents</title>
+    <meta name="description" content="A 4 KB library for building widgets in the browser. No compiler, no virtual DOM, 16 functions, and a dev mode that explains every update as text.">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="main.js"></script>
+</head>
+<body>
+
+<header class="top">
+    <a class="brand" href="#">low<b>render</b></a>
+    <nav>
+        <a href="#origin">Origin</a>
+        <a href="#agents">For agents</a>
+        <a href="#performance">Performance</a>
+        <a href="#api">API</a>
+        <a class="out" href="https://github.com/vkurko/lowrender">GitHub</a>
+    </nav>
+</header>
+
+<main>
+
+<section class="hero">
+    <div class="hero-text">
+        <p class="eyebrow">A UI runtime for widgets</p>
+        <h1>The code that runs<br>is the code that is written.</h1>
+        <p class="lead">
+            lowrender is a small library for building user interfaces in the browser. Components are functions that
+            run once and return real DOM elements. There is no compiler and no virtual DOM, and it is written for
+            the coding agents that now write most of the code.
+        </p>
+        <ul class="facts">
+            <li><b>4 KB</b><span>brotli, no dependencies</span></li>
+            <li><b>16</b><span>functions in the whole API</span></li>
+            <li><b>0</b><span>build steps, plain JavaScript</span></li>
+            <li><b>2×</b><span>faster EventCalendar than on Svelte</span></li>
+        </ul>
+        <div class="install"><code>npm install lowrender</code></div>
+    </div>
+    <div class="hero-demo">
+        <div class="window">
+            <div class="window-bar"><span>Counter.js</span></div>
+<pre><code class="js">import {signal, computed, tags, mount} from 'lowrender';
+let {button, div, p} = tags;
+
+function Counter() {
+    let count = signal(0);
+    let double = computed(() => count.value * 2);
+
+    return div(
+        p('Count: ', () => count.value),
+        p('Double: ', () => double.value),
+        button({onclick: () => count.value++}, 'Add')
+    );
+}
+
+mount(document.body, Counter);</code></pre>
+            <div class="window-result">
+                <span class="label">Runs on this page</span>
+                <div id="demo-counter" class="demo"></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="points">
+    <article>
+        <h3>Components run once</h3>
+        <p>A component is a function that creates elements and returns them. It never runs again, so there are no re-renders, no rules about hooks and no stale closures.</p>
+    </article>
+    <article>
+        <h3>Only what changed is updated</h3>
+        <p>What can change is a signal. A property or a text that depends on it is given as a function, and only that attribute or that text node is written.</p>
+    </article>
+    <article>
+        <h3>Every update can be explained</h3>
+        <p>In dev mode the library tells as text what has changed an element and because of which signal, with the file and the line.</p>
+    </article>
+</section>
+
+<section id="origin">
+    <p class="eyebrow">Where it comes from</p>
+    <h2>Written for a calendar used on 70,000 websites</h2>
+    <div class="two">
+        <div class="prose">
+            <p>
+                lowrender was written for <a href="https://vkurko.github.io/calendar/">EventCalendar</a>, a drag &amp; drop
+                event calendar with resource and timeline views.
+            </p>
+            <p>
+                The calendar was built with Svelte. Over the last versions of Svelte the runtime that comes with every
+                compiled component grew from 9 to 16 KB in the bundle of the calendar, while the code of the calendar
+                stayed the same, and there was no way to leave out what the calendar did not use. At the same time most
+                of the new code of the calendar started to be written with coding agents, which need a template language
+                and a compiler much less than a person does.
+            </p>
+            <p>
+                So the calendar was moved to a runtime of its own, with only what a widget needs. That runtime is this
+                library, and version 6 of EventCalendar runs on it.
+            </p>
+            <p class="note">
+                The 480 tests of the calendar, written for the Svelte version, pass on lowrender without changes. This
+                is not a demo: the library is as large as a real application of that size needed it to be.
+            </p>
+        </div>
+        <div class="bars" aria-label="EventCalendar with all plugins on Svelte 5.61 and on lowrender">
+            <div class="bars-legend"><span class="key old"></span>On Svelte 5.61<span class="key new"></span>On lowrender</div>
+            <div class="bar-group">
+                <h4>The bundle, JavaScript, brotli</h4>
+                <div class="bar old" style="--v: 43.6; --max: 43.6"><span>43.6 KB</span></div>
+                <div class="bar new" style="--v: 26.2; --max: 43.6"><span>26.2 KB</span></div>
+            </div>
+            <div class="bar-group">
+                <h4>Creating the week view with 800 events</h4>
+                <div class="bar old" style="--v: 59; --max: 59"><span>59 ms</span></div>
+                <div class="bar new" style="--v: 30; --max: 59"><span>30 ms</span></div>
+            </div>
+            <div class="bar-group">
+                <h4>Creating the month view with 800 events</h4>
+                <div class="bar old" style="--v: 49; --max: 59"><span>49 ms</span></div>
+                <div class="bar new" style="--v: 25; --max: 59"><span>25 ms</span></div>
+            </div>
+            <div class="bar-group">
+                <h4>Updating one event</h4>
+                <div class="bar old" style="--v: 27; --max: 59"><span>27 ms</span></div>
+                <div class="bar new" style="--v: 25; --max: 59"><span>25 ms</span></div>
+            </div>
+            <div class="bar-group">
+                <h4>Destroying the calendar</h4>
+                <div class="bar old" style="--v: 4.3; --max: 59"><span>4.3 ms</span></div>
+                <div class="bar new" style="--v: 1.3; --max: 59"><span>1.3 ms</span></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="agents">
+    <p class="eyebrow">Made for coding agents</p>
+    <h2>An agent does not look at the page, it reads text</h2>
+    <p class="lead narrow">
+        In dev mode the library answers in text the two questions that take the most time when something is wrong:
+        why did this update, and why did this not.
+    </p>
+
+    <div class="window wide">
+            <div class="window-bar"><span>Cart.js</span></div>
+<pre><code class="js">import {computed, mount, signal, tags, when} from 'lowrender';
+let {div, p, span} = tags;
+
+export let cart = signal([{name: 'Tea', price: 4}], 'cart');
+
+function Cart() {
+    let total = computed(() => cart.value.reduce((sum, item) => sum + item.price, 0));
+
+    return div({class: () => ['cart', total.value > 10 && 'big']},
+        p('Total: ', () => total.value),
+        when(() => total.value > 10, () => span({class: 'note'}, 'Free delivery')),
+        p({class: 'count'}, cart.value.length, ' items')
+    );
+}
+
+mount(document.body, Cart);
+
+export function addPot() {
+    cart.value = [...cart.value, {name: 'Pot', price: 12}];
+}</code></pre>
+            <div class="window-result">
+                <span class="label">Runs on this page</span>
+                <div id="demo-cart" class="demo"></div>
+            </div>
+    </div>
+
+    <div class="two">
+        <div class="prose">
+            <p>
+                The last paragraph of the component has a mistake: the number of items is read once and will never
+                update. Press the button and the total changes, the count does not.
+            </p>
+            <p>With <code>import 'lowrender/dev'</code> the library says so when the component is built, with the place and the fix.</p>
+        </div>
+        <div>
+<pre class="terminal"><span class="warn">lowrender: signal "cart" (Cart.js:4) is read at Cart.js:12
+&lt; Cart.js:16 while the DOM is built, so its changes will
+not be seen. Read it in a function: () =&gt; x.value,
+or in untrack() if that is intended</span></pre>
+        </div>
+    </div>
+
+    <div class="two">
+        <div>
+            <h3><code>changes(fn)</code></h3>
+            <p>Runs a function and returns everything that has updated in the page, and because of what.</p>
+<pre class="terminal"><span class="prompt">&gt; changes(addPot)</span>
+
+<b>p text</b> (Cart.js:10)
+    &lt;- computed (Cart.js:7) changed
+    &lt;- signal "cart" (Cart.js:4) set to [{"name":"Tea","price":4},
+       {"name":"Pot","price":12}] at Cart.js:19
+<b>effect</b> (Cart.js:11)
+    &lt;- computed (Cart.js:11) changed
+    &lt;- computed (Cart.js:7) changed
+    &lt;- signal "cart" (Cart.js:4) set to ... at Cart.js:19
+<b>div.cart class</b> (Cart.js:9)
+    &lt;- computed (Cart.js:7) changed
+    &lt;- signal "cart" (Cart.js:4) set to ... at Cart.js:19</pre>
+        </div>
+        <div>
+            <h3><code>why(element)</code></h3>
+            <p>Tells what can change in an element and what has changed it last.</p>
+<pre class="terminal"><span class="prompt">&gt; why(document.querySelector('.cart'))</span>
+
+<b>div.cart.big</b>
+  class (Cart.js:9) ran 2x
+    &lt;- computed (Cart.js:7) changed
+    &lt;- signal "cart" (Cart.js:4) set to ... at Cart.js:19
+
+<span class="prompt">&gt; why(document.querySelector('.count'))</span>
+
+<b>p.count</b>
+  <span class="warn">nothing in this element can change</span></pre>
+        </div>
+    </div>
+
+    <ul class="checks">
+        <li><b>No compiler.</b> A line in a stack trace is a line in the source.</li>
+        <li><b>One way to do each thing.</b> The whole API is 16 functions.</li>
+        <li><b>Components run once.</b> No re-renders, no rules about the order of hooks, no stale closures.</li>
+        <li><b>The documentation is one file.</b> <a href="https://github.com/vkurko/lowrender/blob/main/AGENTS.md">AGENTS.md</a> comes with the package, and every example in it is run by the tests.</li>
+    </ul>
+</section>
+
+<section id="performance">
+    <p class="eyebrow">Performance</p>
+    <h2>As fast as the compiled frameworks, without a compiler</h2>
+    <p class="lead narrow">
+        The operations of <a href="https://github.com/krausest/js-framework-benchmark">js-framework-benchmark</a>, in
+        milliseconds. The implementations of the other libraries are taken from that project without changes.
+    </p>
+
+    <div class="table-wrap">
+        <table class="heat">
+            <thead>
+            <tr>
+                <th></th>
+                <th class="own">lowrender<small>0.2</small></th>
+                <th class="own">lowrender<small>0.2 with template()</small></th>
+                <th>Solid<small>1.9</small></th>
+                <th>Svelte<small>5.62</small></th>
+                <th>Preact<small>11 + Signals</small></th>
+                <th>VanJS<small>1.5</small></th>
+                <th>ArrowJS<small>1.0</small></th>
+                <th>No library</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr><th>Create 1,000 rows</th><td>17.3</td><td>16.4</td><td>16.4</td><td>16.5</td><td>18.6</td><td>16.9</td><td>13.1</td><td>12.7</td></tr>
+            <tr><th>Replace 1,000 rows</th><td>14.9</td><td>14.5</td><td>14.8</td><td>15.3</td><td>20.3</td><td>22.7</td><td>19.8</td><td>16.4</td></tr>
+            <tr><th>Update every 10th row</th><td>1.6</td><td>1.7</td><td>1.6</td><td>1.9</td><td>2.0</td><td>7.8</td><td>1.8</td><td>1.5</td></tr>
+            <tr><th>Select a row</th><td>0.6</td><td>0.6</td><td>0.3</td><td>0.7</td><td>1.0</td><td>5.4</td><td>0.4</td><td>0.4</td></tr>
+            <tr><th>Swap two rows</th><td>2.2</td><td>2.2</td><td>2.0</td><td>2.1</td><td>2.7</td><td>1.8</td><td>1.7</td><td>1.5</td></tr>
+            <tr><th>Remove a row</th><td>2.1</td><td>2.1</td><td>1.9</td><td>2.0</td><td>3.3</td><td>9.2</td><td>2.0</td><td>1.8</td></tr>
+            <tr><th>Create 10,000 rows</th><td>167</td><td>157</td><td>154</td><td>156</td><td>203</td><td>189</td><td>162</td><td>137</td></tr>
+            <tr><th>Append 1,000 rows to 1,000</th><td>15.6</td><td>14.9</td><td>14.4</td><td>14.3</td><td>18.8</td><td>22.8</td><td>18.4</td><td>16.9</td></tr>
+            <tr><th>Clear 1,000 rows</th><td>1.5</td><td>1.6</td><td>1.4</td><td>1.7</td><td>2.5</td><td>1.5</td><td>1.6</td><td>1.3</td></tr>
+            <tr class="size"><th>The page, JavaScript, brotli, KB</th><td>4.3</td><td>4.6</td><td>5.3</td><td>14.3</td><td>8.3</td><td>1.7</td><td>7.0</td><td>1.4</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="heat-legend">
+        <span>The fastest in the row</span><i></i><span>The slowest in the row</span>
+    </div>
+
+    <div class="two">
+        <div class="prose">
+            <p>
+                Solid and Svelte have a compiler that turns the markup of a row into a template, and a row is created
+                as a copy of it. Without a compiler lowrender creates the elements one by one, which is about 5% slower
+                for a thousand rows.
+            </p>
+            <p>
+                For such places there is <a href="#template"><code>template()</code></a>: the row is written the same
+                way, is built once and is copied after that. With it lowrender creates rows as fast as the compiled
+                frameworks, and updates them at the same speed in both cases.
+            </p>
+        </div>
+        <div class="prose">
+            <p class="note">
+                These are not the official results of that benchmark. Each number is the median of 10 runs in headless
+                Chromium, each in a new page after the warm-up of the benchmark, from the click to the end of the
+                layout: script, style and layout, without painting and without CPU throttling.
+            </p>
+        </div>
+    </div>
+</section>
+
+<section id="api">
+    <p class="eyebrow">The API</p>
+    <h2>All 16 functions</h2>
+    <p class="lead narrow">
+        This is an overview for people. The complete documentation with the rules, patterns and typical mistakes is
+        <a href="https://github.com/vkurko/lowrender/blob/main/AGENTS.md">AGENTS.md</a>.
+    </p>
+
+    <div class="concept">
+        <div>
+            <h3>What a component is</h3>
+            <p>
+                There is no function for it in the API, because a component is not a special thing. It is an ordinary
+                function that is called once, creates its signals and effects and returns elements. It is used by
+                calling it: in <code>mount()</code>, or inside another component.
+            </p>
+            <p>
+                A component is removed when the function returned by <code>mount()</code> is called, or when the
+                <code>when()</code>, <code>swap()</code> or <code>each()</code> around it removes its content. Its
+                elements are taken away, its effects stop and its cleanups run.
+            </p>
+        </div>
+<pre><code class="js">function Hello({name}) {              // a component
+    return p('Hello, ', name);
+}
+
+let remove = mount(document.body, () =>
+    div(Hello({name: 'Ann'}), Hello({name: 'Bob'})));
+
+remove();                             // both are removed</code></pre>
+    </div>
+
+    <h3 class="group">State</h3>
+    <div class="cards">
+        <article class="card">
+            <h4>signal<i>(value, name?)</i></h4>
+            <p>A value that can change. Reading <code>x.value</code> subscribes, writing it updates everything that has read it.</p>
+<pre><code class="js">let count = signal(0);
+count.value++;</code></pre>
+        </article>
+        <article class="card">
+            <h4>computed<i>(fn)</i></h4>
+            <p>A value calculated from other values. It is calculated when it is read, and again only after something it has read did change.</p>
+<pre><code class="js">let total = computed(
+    () => price.value * quantity.value);</code></pre>
+        </article>
+        <article class="card">
+            <h4>store<i>(object)</i></h4>
+            <p>An object for the state that is read all over the application. Its properties are read and written as usual and are watched like signals.</p>
+<pre><code class="js">let state = store({count: 0, items: store([])});
+state.count++;
+state.items.push(1);</code></pre>
+        </article>
+        <article class="card">
+            <h4>untrack<i>(fn)</i></h4>
+            <p>Reads signals without depending on them.</p>
+<pre><code class="js">computed(() => a.value + untrack(() => b.value));</code></pre>
+        </article>
+    </div>
+
+    <h3 class="group">Effects</h3>
+    <div class="cards">
+        <article class="card">
+            <h4>effect<i>(fn)</i></h4>
+            <p>Runs after the DOM is updated, and again when something it has read did change. For what is outside of the library: measuring, timers, requests. The returned function is the cleanup.</p>
+<pre><code class="js">effect(() => {
+    let timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+});</code></pre>
+        </article>
+        <article class="card">
+            <h4>renderEffect<i>(fn)</i></h4>
+            <p>Like <code>effect()</code>, but it runs right away and then before the other effects. For updating the DOM by hand.</p>
+<pre><code class="js">renderEffect(() => canvas.width = size.value);</code></pre>
+        </article>
+        <article class="card">
+            <h4>onCleanup<i>(fn)</i></h4>
+            <p>Called in a component, registers a function to run when the component is removed. Called in an effect, to run before the effect runs again.</p>
+<pre><code class="js">window.addEventListener('resize', update);
+onCleanup(() =>
+    window.removeEventListener('resize', update));</code></pre>
+        </article>
+        <article class="card">
+            <h4>flush<i>()</i></h4>
+            <p>Changes are applied together, in a microtask. <code>flush()</code> applies them right now, before measuring the DOM in an event handler or in a test.</p>
+<pre><code class="js">count.value = 5;
+flush();
+el.textContent;   // '5'</code></pre>
+        </article>
+        <article class="card">
+            <h4>tick<i>()</i></h4>
+            <p>A promise that resolves when the changes are applied.</p>
+<pre><code class="js">count.value = 5;
+await tick();</code></pre>
+        </article>
+    </div>
+
+    <h3 class="group">Elements</h3>
+    <div class="cards">
+        <article class="card">
+            <h4>tags</h4>
+            <p>Functions that create real elements: props first, then children. A prop or a child given as a function is kept up to date.</p>
+<pre><code class="js">let {a, div} = tags;
+div({class: () => open.value && 'open'},
+    a({href: '/more', onclick: track}, 'More'));</code></pre>
+        </article>
+        <article class="card">
+            <h4>svgTags</h4>
+            <p>The same for SVG elements.</p>
+<pre><code class="js">let {svg, circle} = svgTags;
+svg({viewBox: '0 0 8 8'}, circle({r: 3}));</code></pre>
+        </article>
+        <article class="card">
+            <h4>when<i>(condition, content, otherwise?)</i></h4>
+            <p>Shows the content while the condition is truthy. The content is built again only when the condition changes between truthy and falsy.</p>
+<pre><code class="js">when(() => open.value,
+    () => Popup(),
+    () => p('Closed'))</code></pre>
+        </article>
+        <article class="card">
+            <h4>swap<i>(value, content)</i></h4>
+            <p>Builds the content again each time the value changes. For choosing between several components.</p>
+<pre><code class="js">swap(() => tab.value, name => tabs[name]())</code></pre>
+        </article>
+        <article class="card">
+            <h4>each<i>(list, key, content)</i></h4>
+            <p>A list of elements. The element of an item with the same key is kept and moved, not built again.</p>
+<pre><code class="js">each(() => users.value, user => user.id,
+    user => li(() => user.value.name))</code></pre>
+        </article>
+        <article class="card" id="template">
+            <h4>template<i>(content)</i></h4>
+            <p>For what is created hundreds of times. The content is built once, and each call copies it as a whole and sets only the arguments.</p>
+<pre><code class="js">let Row = template((id, title, onclick) =>
+    tr(td({class: 'id'}, id),
+       td(a({onclick}, title))));
+
+Row(5, () => item.value.title, open)</code></pre>
+        </article>
+        <article class="card">
+            <h4>mount<i>(target, content)</i></h4>
+            <p>Builds the content and appends it to the target. Returns a function that removes it, stops the effects and runs the cleanups.</p>
+<pre><code class="js">let remove = mount(document.body, App);</code></pre>
+        </article>
+    </div>
+
+    <h3 class="group">Dev mode <small>import 'lowrender/dev'</small></h3>
+    <div class="cards">
+        <article class="card">
+            <h4>why<i>(element)</i></h4>
+            <p>What can change in the element, what has changed it last and because of which signal, as text.</p>
+        </article>
+        <article class="card">
+            <h4>changes<i>(fn)</i></h4>
+            <p>Runs the function and returns everything that has updated in the page, with the chain of signals behind each update.</p>
+        </article>
+        <article class="card">
+            <h4>Warnings and errors</h4>
+            <p>A signal that is read once while the DOM is built, an effect that keeps running, a duplicate key: each with the place in the code and the fix.</p>
+        </article>
+    </div>
+</section>
+
+<section class="fit">
+    <div class="two">
+        <div class="fit-yes">
+            <h3>Use it for</h3>
+            <p>A widget, a calendar, a form, a panel inside a page that something else renders. A library that has to work inside React, Vue, Angular and Svelte applications without bringing a framework of its own.</p>
+        </div>
+        <div class="fit-no">
+            <h3>Not for</h3>
+            <p>A whole web site. There is no server rendering, no router and no animations. The list of what is missing is at the end of AGENTS.md.</p>
+        </div>
+    </div>
+</section>
+
+<section class="start">
+    <h2>Start</h2>
+    <div class="install"><code>npm install lowrender</code></div>
+    <p>Then tell your agent to read the documentation that comes with the package:</p>
+    <div class="install"><code>Before writing code that uses lowrender, read node_modules/lowrender/AGENTS.md</code></div>
+</section>
+
+</main>
+
+<footer>
+    <p>
+        <a href="https://github.com/vkurko/lowrender">GitHub</a>
+        <a href="https://www.npmjs.com/package/lowrender">npm</a>
+        <a href="https://github.com/vkurko/lowrender/blob/main/AGENTS.md">AGENTS.md</a>
+        <a href="https://vkurko.github.io/calendar/">EventCalendar</a>
+    </p>
+    <p class="small">MIT License. Copyright © 2026 vkurko</p>
+</footer>
+
+</body>
+</html>

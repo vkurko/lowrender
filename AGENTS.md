@@ -298,6 +298,46 @@ users.value = [{id: 2, name: 'Bob'}, {id: 1, name: 'Anna'}];   // the two elemen
 For a list without identifiers use the index as the key: `each(() => list.value, (item, index) => index, ...)`.
 Keys must be different, the same key twice is an error.
 
+### template(content)
+
+Only for what is created hundreds of times, like the rows of a long list. The content is built once, and the
+function that `template()` returns copies it as a whole and sets only the arguments, which is faster than creating
+the elements one by one. Everything else is written without it.
+
+```js
+let {a, li, span, ul} = tags;
+let tasks = signal([{id: 1, title: 'Write'}, {id: 2, title: 'Test'}]);
+let current = signal(1);
+
+let Task = template((id, title, className, onclick) =>
+    li({class: className},
+        span({class: 'id'}, id),
+        a({href: '#', onclick}, title)
+    )
+);
+
+mount(document.body, () => ul(
+    each(() => tasks.value, task => task.id, (task, id) => Task(
+        id,
+        () => task.value.title,
+        () => current.value === id ? 'current' : '',
+        () => current.value = id
+    ))
+));
+```
+
+The content of a template runs once, with placeholders instead of the arguments, so:
+
+- An argument is only put in its place, as a child or as the value of a property. It cannot be used in
+  an expression or a condition: not `'#' + id`, not `id ? a : b`, not `class: ['row', className]`. Calculate
+  the value where the template is called and pass the result.
+- Everything that differs between the copies or changes later is an argument: text, functions, handlers,
+  `when()` and `each()`. A handler or a function written in the content itself is an error.
+- The content returns one element.
+
+An argument is the same as what is written in its place without a template: a value, a function that reads signals,
+a handler, an element.
+
 ### mount(target, content)
 
 Builds `content()` and appends it to the target. Returns a function that removes it.
@@ -439,6 +479,7 @@ mount(document.body, () => Chart({data: signal([1, 2, 3])}));
 | `button({onclick: enabled.value ? save : null})` | `button({onclick: () => enabled.value && save()})` | Handlers are set once |
 | `computed(() => { other.value = 1; ... })` | An `effect()` | A computed only calculates |
 | `useState`, `useEffect`, `onMount`, `ref` | `signal`, `effect`, the element in a variable | They do not exist here |
+| `template(id => li({id: 'row-' + id}))` | `template(id => li({id}))` and `Row('row-' + id)` | The content of a template runs once, without the values. Error: "an argument of template() can only be given as a child or as a property" |
 | Reading `el.offsetHeight` right after `x.value = 1` | `flush()` first, or do it in an `effect()` | The DOM is updated in a microtask |
 
 ## Debugging

@@ -5,34 +5,69 @@ import {Scope, computed, currentScope, renderEffect, signal, untrack} from './si
 
 /** let {div, button} = tags; div({class: 'a'}, 'text') */
 export const tags = new Proxy({}, {
-    get: (_, name) => (...args) => createElement(document.createElement(name), args)
+    get: (_, name) => (...args) => createElement(undefined, name, args)
 });
 
 /** let {svg, path} = svgTags; svg({viewBox: '0 0 8 8'}, path({d: 'M0 0L8 8'})) */
 export const svgTags = new Proxy({}, {
-    get: (_, name) => (...args) => createElement(document.createElementNS('http://www.w3.org/2000/svg', name), args)
+    get: (_, name) => (...args) => createElement('http://www.w3.org/2000/svg', name, args)
 });
 
-function createElement(el, children) {
-    let props = isProps(children[0]) ? children.shift() : undefined;
+function createElement(ns, name, args) {
+    let props = isProps(args[0]) ? args[0] : undefined;
+    let el = ns ? document.createElementNS(ns, name) : document.createElement(name);
     // The children go first: the value of a select needs its options
-    append(el, children);
+    for (let i = props ? 1 : 0; i < args.length; i++) {
+        append(el, args[i]);
+    }
     for (let name in props) {
         let value = props[name];
-        if (name.startsWith('on')) {
-            if (Array.isArray(value)) {
-                // A handler with the options of addEventListener(): [handler, {passive: true}]
-                el.addEventListener(name.slice(2), value[0], value[1]);
-            } else if (value) {
-                el.addEventListener(name.slice(2), value);
-            }
-        } else if (typeof value === 'function') {
-            renderEffect(() => setProp(el, name, value()), el, name);
+        if (slots !== undefined && value instanceof Slot) {
+            slots.push({index: value.index, node: el, name, at: 0});
         } else {
-            setProp(el, name, value);
+            applyProp(el, name, value);
         }
     }
     return el;
+}
+
+function applyProp(el, name, value) {
+    if (isEvent(name)) {
+        listen(el, name, value);
+    } else if (typeof value === 'function') {
+        bindProp(el, name, value);
+    } else {
+        setProp(el, name, value);
+    }
+}
+
+function isEvent(name) {
+    return name.charCodeAt(0) === 111 && name.charCodeAt(1) === 110;
+}
+
+function listen(el, name, value) {
+    if (Array.isArray(value)) {
+        // A handler with the options of addEventListener(): [handler, {passive: true}]
+        el.addEventListener(name.slice(2), value[0], value[1]);
+    } else if (value) {
+        el.addEventListener(name.slice(2), value);
+    }
+}
+
+function bindProp(el, name, value) {
+    renderEffect(() => setProp(el, name, value()), el, name);
+}
+
+function bindText(node, value, parent) {
+    renderEffect(() => {
+        let result = value();
+        if (result instanceof Object) {
+            throw new Error(
+                'lowrender: a function among the children returns text. Use when(), swap() or each() for elements'
+            );
+        }
+        node.data = toText(result);
+    }, parent, 'text');
 }
 
 /**
@@ -45,12 +80,16 @@ const PROPERTIES = new Set([
 ]);
 
 function isProps(value) {
-    return value && Object.getPrototypeOf(value) === Object.prototype;
+    return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 }
 
 function setProp(el, name, value) {
     if (name === 'class') {
         value = Array.isArray(value) ? value.flat(Infinity).filter(Boolean).join(' ') : value;
+        if (typeof value === 'string' && el instanceof HTMLElement) {
+            el.className = value;
+            return;
+        }
     } else if (name === 'style' && isProps(value)) {
         for (let prop in value) {
             el.style.setProperty(prop, value[prop] ?? '');
@@ -78,28 +117,29 @@ function setProp(el, name, value) {
 }
 
 function append(parent, child) {
-    if (Array.isArray(child)) {
-        for (let item of child) {
-            append(parent, item);
+    let type = typeof child;
+    if (type === 'string') {
+        if (child) {
+            parent.appendChild(document.createTextNode(child));
         }
-    } else if (typeof child === 'function') {
+    } else if (type === 'number') {
+        parent.appendChild(document.createTextNode(child));
+    } else if (Array.isArray(child)) {
+        for (let i = 0; i < child.length; i++) {
+            append(parent, child[i]);
+        }
+    } else if (type === 'function') {
         let node = text();
-        renderEffect(() => {
-            let value = child();
-            if (value instanceof Object) {
-                throw new Error(
-                    'lowrender: a function among the children returns text. Use when(), swap() or each() for elements'
-                );
-            }
-            node.data = toText(value);
-        }, parent, 'text');
-        parent.append(node);
+        bindText(node, child, parent);
+        parent.appendChild(node);
     } else if (child instanceof Node) {
-        parent.append(child);
+        parent.appendChild(child);
+    } else if (slots !== undefined && child instanceof Slot) {
+        slots.push({index: child.index, node: parent.appendChild(text()), name: undefined, at: 0});
     } else if (child instanceof Object) {
         throw new Error('lowrender: an object is given as a child. Read the .value of a signal in a function: () => x.value');
     } else if (toText(child)) {
-        parent.append(child);
+        parent.appendChild(document.createTextNode(toText(child)));
     }
 }
 
@@ -119,9 +159,14 @@ function fragment(...children) {
 
 /** Build the content in the scope and find its edges, which stay the same while the content changes */
 function render(scope, fn) {
-    let node = fragment(scope.build(fn));
+    let node = scope.build(fn);
+    if (node instanceof Element) {
+        // The usual case, it needs no fragment
+        return {scope, node, first: node, last: node};
+    }
+    node = fragment(node);
     if (!node.firstChild) {
-        node.append(text());
+        node.appendChild(text());
     }
     return {scope, node, first: node.firstChild, last: node.lastChild};
 }
@@ -188,10 +233,23 @@ export function each(list, key, content) {
                     `lowrender: each() got the same key twice: ${String(keys.find((key, i) => keys.indexOf(key) < i))}`
                 );
             }
+            let gone = [];
             for (let [key, block] of blocks) {
                 if (!unique.has(key)) {
-                    remove(block);
+                    gone.push(block);
                 }
+            }
+            if (gone.length > 1 && gone.length === blocks.size) {
+                // Nothing stays: all the nodes are removed at once
+                for (let block of gone) {
+                    block.scope.dispose();
+                }
+                let range = document.createRange();
+                range.setStartAfter(start);
+                range.setEndBefore(end);
+                range.deleteContents();
+            } else {
+                gone.forEach(remove);
             }
             let next = new Map();
             let order = keys.map((key, i) => {
@@ -200,19 +258,15 @@ export function each(list, key, content) {
                     block.item.value = values[i];
                     block.was = block.at;
                     block.at = i;
-                    if (block.index) {
-                        block.index.value = i;
-                    }
+                    block.index.set(i);
                 } else {
                     let item = signal(values[i]);
-                    block = {item, at: i, was: -1};
-                    // Most lists do not need the index, so its signal is created when it is read
-                    let index = {
-                        get value() {
-                            return (block.index ??= signal(block.at)).value;
-                        }
-                    };
-                    Object.assign(block, render(new Scope(scope), () => content(item, key, index)));
+                    let index = new Index(i);
+                    block = render(new Scope(scope), () => content(item, key, index));
+                    block.item = item;
+                    block.index = index;
+                    block.at = i;
+                    block.was = -1;
                 }
                 next.set(key, block);
                 return block;
@@ -222,15 +276,121 @@ export function each(list, key, content) {
             let stay = increasing(order.map(block => block.was));
             let after = end;
             for (let i = order.length - 1; i >= 0; i--) {
-                let {first, last} = order[i];
-                if (!stay.has(i)) {
-                    after.before(...nodesBetween(first, last));
+                let block = order[i];
+                let {first} = block;
+                if (block.was < 0) {
+                    // A new block, its nodes are still together
+                    after.parentNode.insertBefore(block.node, after);
+                } else if (!stay.has(i)) {
+                    after.before(...nodesBetween(first, block.last));
                 }
                 after = first;
             }
         });
     });
     return result;
+}
+
+// The places for the arguments of the template that is being made
+let slots;
+
+/** Stands for an argument while the template is made */
+class Slot {
+    constructor(index) {
+        this.index = index;
+    }
+
+    [Symbol.toPrimitive]() {
+        throw new Error('lowrender: an argument of template() can only be given as a child or as a property');
+    }
+}
+
+/**
+ * For what is created many times. The content is built once, and each call copies it as a whole and sets only
+ * the arguments, which is faster than creating the elements one by one:
+ * let Row = template((id, title, onclick) => tr(td({class: 'id'}, id), td(a({onclick}, title))));
+ * Row(5, () => item.value.title, open)
+ * An argument is given as a child or as a property, and everything that differs or changes is an argument
+ */
+export function template(content) {
+    let prev = slots;
+    let holes = slots = [];
+    let scope = new Scope(null);
+    let root;
+    try {
+        root = scope.build(() => content(...Array.from({length: content.length}, (_, i) => new Slot(i))));
+    } finally {
+        slots = prev;
+    }
+    if (scope.owned || !(root instanceof Element)) {
+        scope.dispose();
+        throw new Error(
+            'lowrender: template() makes one element, and what changes in it is given in the arguments of the template'
+        );
+    }
+    // The step that leads to each node that is needed: from its parent or from the node before it
+    let nodes = [root];
+    let from = [0];
+    let first = [false];
+    let find = node => {
+        let at = nodes.indexOf(node);
+        if (!node) {
+            throw new Error('lowrender: an argument of template() is given to an element that is not in the template');
+        }
+        if (at < 0) {
+            let before = node.previousSibling;
+            let source = find(before ?? node.parentNode);
+            at = nodes.push(node) - 1;
+            from[at] = source;
+            first[at] = !before;
+        }
+        return at;
+    };
+    for (let hole of holes) {
+        hole.at = find(hole.node);
+        hole.node = undefined;
+    }
+    nodes = undefined;
+    return (...args) => {
+        let copy = [root.cloneNode(true)];
+        for (let i = 1; i < from.length; i++) {
+            copy[i] = first[i] ? copy[from[i]].firstChild : copy[from[i]].nextSibling;
+        }
+        for (let i = 0; i < holes.length; i++) {
+            let {index, at, name} = holes[i];
+            let node = copy[at];
+            let value = args[index];
+            if (name !== undefined) {
+                applyProp(node, name, value);
+            } else if (typeof value === 'function') {
+                bindText(node, value, node.parentNode);
+            } else if (value instanceof Object) {
+                node.replaceWith(fragment(value));
+            } else {
+                node.data = toText(value);
+            }
+        }
+        return copy[0];
+    };
+}
+
+/** The index of an item. Most lists do not need it, so its signal is created when it is read */
+class Index {
+    constructor(at) {
+        this.at = at;
+        this.signal = undefined;
+    }
+
+    get value() {
+        return (this.signal ??= signal(this.at)).value;
+    }
+
+    set(at) {
+        this.at = at;
+        if (this.signal) {
+            this.signal.value = at;
+        }
+    }
 }
 
 /** The positions of a longest increasing run in the list, negative numbers are skipped */
