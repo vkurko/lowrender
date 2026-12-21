@@ -1,5 +1,13 @@
 # lowrender.js changelog
 
+## 0.3.0
+December 21, 2026
+
+* Added `slowest()` to dev mode: the effects and the computeds that have taken the most time
+* Added the components and the author of a write, an event or an effect, to the reports of `changes()` and `why()`
+* Added `llms.txt` to the site
+* Updated the performance table to Solid 2.0
+
 ## 0.2.1
 December 20, 2026
 

@@ -27,7 +27,7 @@ mount(document.body, Counter);
 - About 4 KB (brotli), no dependencies
 - The whole API is 16 exports
 - Updates only the attribute or the text that has changed
-- `why(element)` tells as text what has changed an element and because of which signal
+- `why(element)` tells as text what has changed an element, because of which signal and who has written it
 
 ## Where it comes from
 
@@ -94,16 +94,16 @@ will not be seen. Read it in a function: () => x.value, or in untrack() if that 
 ```
 > changes(addPot)
 
-p text (Cart.js:10)
+p text (Cart.js:10) in Cart
     <- computed (Cart.js:7) changed
-    <- signal "cart" (Cart.js:4) set to [{"name":"Tea","price":4},{"name":"Pot","price":12}] from [{"name":"Tea","price":4}] at Cart.js:19
-effect (Cart.js:11)
+    <- signal "cart" (Cart.js:4) set to [{"name":"Tea","price":4},{"name":"Pot","price":12}] from [{"name":"Tea","price":4}] at Cart.js:19, outside events and effects
+effect (Cart.js:11) in Cart
     <- computed (Cart.js:11) changed
     <- computed (Cart.js:7) changed
-    <- signal "cart" (Cart.js:4) set to [{"name":"Tea","price":4},{"name":"Pot","price":12}] from [{"name":"Tea","price":4}] at Cart.js:19
-div.cart class (Cart.js:9)
+    <- signal "cart" (Cart.js:4) set to [{"name":"Tea","price":4},{"name":"Pot","price":12}] from [{"name":"Tea","price":4}] at Cart.js:19, outside events and effects
+div.cart class (Cart.js:9) in Cart
     <- computed (Cart.js:7) changed
-    <- signal "cart" (Cart.js:4) set to [{"name":"Tea","price":4},{"name":"Pot","price":12}] from [{"name":"Tea","price":4}] at Cart.js:19
+    <- signal "cart" (Cart.js:4) set to [{"name":"Tea","price":4},{"name":"Pot","price":12}] from [{"name":"Tea","price":4}] at Cart.js:19, outside events and effects
 ```
 
 `why(element)` tells what can change in an element and what has changed it last:
@@ -112,15 +112,19 @@ div.cart class (Cart.js:9)
 > why(document.querySelector('.cart'))
 
 div.cart.big
-  class (Cart.js:9) ran 2x
+  class (Cart.js:9) in Cart ran 2x
     <- computed (Cart.js:7) changed
-    <- signal "cart" (Cart.js:4) set to [{"name":"Tea","price":4},{"name":"Pot","price":12}] from [{"name":"Tea","price":4}] at Cart.js:19
+    <- signal "cart" (Cart.js:4) set to [{"name":"Tea","price":4},{"name":"Pot","price":12}] from [{"name":"Tea","price":4}] at Cart.js:19, outside events and effects
 
 > why(document.querySelector('.count'))
 
 p.count
   nothing in this element can change
 ```
+
+Each line names the place in the code and the components it is in. A write says who has made it: an event with its
+element (`on click of button.add`), an effect, or neither. `slowest(fn)` runs a function and lists the effects and
+the computeds that have taken the most time.
 
 The rest follows from the same idea:
 
@@ -136,18 +140,18 @@ The rest follows from the same idea:
 The operations of [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark), in milliseconds.
 The implementations of the other libraries are taken from that project without changes.
 
-| | lowrender 0.2 | lowrender 0.2 with `template()` | Solid 1.9 | Svelte 5.62 | Preact 11 + Signals | VanJS 1.5 | ArrowJS 1.0 | No library |
+| | lowrender 0.2 | lowrender 0.2 with `template()` | Solid 2.0 | Svelte 5.62 | Preact 11 + Signals | VanJS 1.5 | ArrowJS 1.0 | No library |
 |---|---|---|---|---|---|---|---|---|
-| Create 1,000 rows | 17.3 | 16.4 | 16.4 | 16.5 | 18.6 | 16.9 | 13.1 | 12.7 |
-| Replace 1,000 rows | 14.9 | 14.5 | 14.8 | 15.3 | 20.3 | 22.7 | 19.8 | 16.4 |
-| Update every 10th row | 1.6 | 1.7 | 1.6 | 1.9 | 2.0 | 7.8 | 1.8 | 1.5 |
-| Select a row | 0.6 | 0.6 | 0.3 | 0.7 | 1.0 | 5.4 | 0.4 | 0.4 |
-| Swap two rows | 2.2 | 2.2 | 2.0 | 2.1 | 2.7 | 1.8 | 1.7 | 1.5 |
-| Remove a row | 2.1 | 2.1 | 1.9 | 2.0 | 3.3 | 9.2 | 2.0 | 1.8 |
-| Create 10,000 rows | 167 | 157 | 154 | 156 | 203 | 189 | 162 | 137 |
-| Append 1,000 rows to 1,000 | 15.6 | 14.9 | 14.4 | 14.3 | 18.8 | 22.8 | 18.4 | 16.9 |
-| Clear 1,000 rows | 1.5 | 1.6 | 1.4 | 1.7 | 2.5 | 1.5 | 1.6 | 1.3 |
-| The page, JavaScript, brotli | 4.3 KB | 4.6 KB | 5.3 KB | 14.3 KB | 8.3 KB | 1.7 KB | 7.0 KB | 1.4 KB |
+| Create 1,000 rows | 17.2 | 16.2 | 16.4 | 16.3 | 18.6 | 16.9 | 13.1 | 12.7 |
+| Replace 1,000 rows | 16.1 | 15.2 | 15.6 | 16.3 | 21.8 | 22.6 | 21.1 | 16.4 |
+| Update every 10th row | 1.8 | 1.8 | 1.9 | 2.1 | 2.1 | 7.9 | 1.9 | 1.6 |
+| Select a row | 0.7 | 0.6 | 0.6 | 0.7 | 1.0 | 6.1 | 0.5 | 0.4 |
+| Swap two rows | 2.3 | 2.2 | 2.2 | 2.2 | 2.9 | 1.8 | 2.0 | 1.5 |
+| Remove a row | 2.2 | 2.3 | 2.1 | 2.0 | 3.6 | 9.1 | 2.1 | 1.8 |
+| Create 10,000 rows | 177 | 166 | 167 | 166 | 216 | 201 | 173 | 146 |
+| Append 1,000 rows to 1,000 | 16.8 | 16.1 | 15.3 | 15.0 | 19.9 | 23.8 | 19.2 | 17.3 |
+| Clear 1,000 rows | 1.7 | 1.7 | 1.8 | 2.0 | 3.0 | 1.7 | 1.9 | 1.4 |
+| The page, JavaScript, brotli | 4.3 KB | 4.6 KB | 21.0 KB | 14.3 KB | 8.3 KB | 1.7 KB | 7.0 KB | 1.4 KB |
 
 Solid and Svelte have a compiler that turns the markup of a row into a template, and a row is created as a copy of
 it. Without a compiler lowrender creates the elements one by one, which is about 5% slower for a thousand rows.

@@ -1,0 +1,13 @@
+# lowrender.js
+
+> A small UI library for widgets in the browser, about 4 KB. No compiler, no virtual DOM, no build step: components are functions that run once and return DOM elements, what changes is kept in signals. It is made to be written and debugged by coding agents.
+
+## Documentation
+
+- [Complete documentation](https://vkurko.github.io/lowrender/llms-full.txt): the whole API with examples, the common mistakes with their fixes, and dev mode. It is the AGENTS.md file that comes with the npm package
+- [The same file on GitHub](https://github.com/vkurko/lowrender/blob/main/AGENTS.md)
+
+## Optional
+
+- [README](https://github.com/vkurko/lowrender/blob/main/README.md): where the library comes from and how it compares with other libraries in speed and size
+- [Source code](https://github.com/vkurko/lowrender/tree/main/src): about 1500 lines

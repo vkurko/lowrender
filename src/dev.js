@@ -12,26 +12,46 @@ const causes = new WeakMap();    // node => the dependency that made it run last
 const read = new WeakMap();      // node => what it has read in the last run, with the versions
 const bindings = new WeakMap();  // element => effects
 const runs = new WeakMap();
+const paths = new WeakMap();     // node => the components it was created in, the outermost first
 const warned = new Set();
+const running = [];              // what runs now, the innermost last: the node, when it started, the time of what it ran
 let log;
+let costs;                       // filled while slowest() runs: node => [own time, runs]
 
-/** The lines of the user code that are being executed, the innermost first */
-function place(depth = 1) {
+/** The functions of the user code that are being executed, the innermost first: the name and the line */
+function frames() {
     let result = [];
     let limit = Error.stackTraceLimit;
-    Error.stackTraceLimit = 30;
+    Error.stackTraceLimit = 50;
     let lines = new Error().stack.split('\n');
     Error.stackTraceLimit = limit;
     for (let line of lines) {
-        let [, url, row] = line.match(/((?:https?|file):\/\/.+?):(\d+):\d+\)?$/) ?? [];
+        // "at Name (url:row:col)" and "at url:row:col" in Chrome, "name@url:row:col" in Firefox and Safari
+        let [, name1, name2, url, row] =
+            line.match(/^(?:\s*at (?:async )?(?:new )?(?:(.*?) \()?|(.*?)@)((?:https?|file):\/\/.+?):(\d+):\d+\)?$/) ?? [];
         if (url && !url.startsWith(own)) {
-            result.push(`${url.replace(/[?#].*/, '').split('/').slice(-2).join('/')}:${row}`);
-            if (result.length === depth) {
-                break;
-            }
+            result.push({
+                name: (name1 ?? name2 ?? '').replace(/^async\*|\/<$/g, '').split('.').pop(),
+                at: `${url.replace(/[?#].*/, '').split('/').slice(-2).join('/')}:${row}`
+            });
         }
     }
-    return result.join(' < ') || 'unknown place';
+    return result;
+}
+
+/** The lines of the user code that are being executed, the innermost first */
+function place(depth = 1, list = frames()) {
+    return list.slice(0, depth).map(frame => frame.at).join(' < ') || 'unknown place';
+}
+
+/**
+ * The components something is created in. A component is a function whose name starts with a capital letter.
+ * What is created later, in when(), swap() and each(), continues the path of what creates it.
+ */
+function path(list) {
+    let names = list.filter(frame => /^[A-Z]/.test(frame.name)).map(frame => frame.name).reverse();
+    let base = paths.get(running.at(-1)?.node) ?? [];
+    return base.every((name, i) => names[i] === name) ? names : base.concat(names);
 }
 
 function show(value) {
@@ -55,6 +75,12 @@ function name(node) {
     return `${kind} ${names.has(node) ? `"${names.get(node)}" ` : ''}(${places.get(node)})`;
 }
 
+/** Where in the tree of components it is */
+function inside(node) {
+    let list = paths.get(node);
+    return list?.length ? ` in ${list.join(' > ')}` : '';
+}
+
 /** A signal or a computed, not an effect */
 function isSource(node) {
     return 'version' in node;
@@ -65,10 +91,17 @@ function chain(node) {
     let cause;
     while (cause = causes.get(node)) {
         let write = writes.get(cause);
-        result.push(`${name(cause)}${write ? ` set to ${write.value} from ${write.from} at ${write.at}` : ' changed'}`);
+        result.push(
+            `${name(cause)}${write ? ` set to ${write.value} from ${write.from} at ${write.at}, ${write.by}` : ' changed'}`
+        );
         node = cause;
     }
     return result;
+}
+
+/** An effect with its element and its components */
+function title(node) {
+    return `${node.el ? label(node.el) + ' ' : ''}${name(node)}${inside(node)}`;
 }
 
 function label(el) {
@@ -80,7 +113,12 @@ dev.create = (node, name) => {
     if (name) {
         names.set(node, name);
     }
-    places.set(node, place());
+    let list = frames();
+    places.set(node, place(1, list));
+    let components = path(list);
+    if (components.length) {
+        paths.set(node, components);
+    }
     if (node.el) {
         if (!bindings.has(node.el)) {
             bindings.set(node.el, []);
@@ -93,7 +131,17 @@ dev.write = (signal, value, observer) => {
     if (observer && isSource(observer)) {
         throw new Error(`lowrender: ${name(observer)} changes a signal. A computed only calculates, use an effect`);
     }
-    writes.set(signal, {value: show(value), from: show(signal.pending), at: place(3)});
+    // Who has written: the effect that runs, or else the event that is being handled
+    let effect = running.findLast(entry => !isSource(entry.node))?.node;
+    let {event} = globalThis;
+    writes.set(signal, {
+        value: show(value),
+        from: show(signal.pending),
+        at: place(3),
+        by: effect ? `by ${name(effect)}`
+            : event?.target ? `on ${event.type} of ${label(event.target)}`
+            : 'outside events and effects'
+    });
 };
 
 dev.run = node => {
@@ -103,11 +151,25 @@ dev.run = node => {
     causes.set(node, cause);
     runs.set(node, (runs.get(node) ?? 0) + 1);
     if (log && cause && !isSource(node)) {
-        log.push(`${node.el ? label(node.el) + ' ' : ''}${name(node)}\n${chain(node).map(line => `    <- ${line}`).join('\n')}`);
+        log.push(`${title(node)}\n${chain(node).map(line => `    <- ${line}`).join('\n')}`);
     }
+    running.push({node, start: performance.now(), inner: 0});
 };
 
 dev.ran = node => {
+    let entry;
+    while ((entry = running.pop()) && entry.node !== node) ;
+    if (entry) {
+        let time = performance.now() - entry.start;
+        let outer = running.at(-1);
+        if (outer) {
+            outer.inner += time;
+        }
+        if (costs) {
+            let cost = costs.get(node) ?? [0, 0];
+            costs.set(node, [cost[0] + time - entry.inner, cost[1] + 1]);
+        }
+    }
     let list = [];
     for (let dep = node.deps; dep; dep = dep.nextDep) {
         list.push(dep.dep, dep.dep.version);
@@ -153,7 +215,7 @@ dev.describe = effect => `: ${name(effect)}\n${chain(effect).map(line => `    <-
 export function why(el) {
     let lines = [label(el)];
     for (let node of bindings.get(el) ?? []) {
-        lines.push(`  ${name(node)} ran ${runs.get(node)}x${node.dead ? ', will not run again' : ''}`);
+        lines.push(`  ${name(node)}${inside(node)} ran ${runs.get(node)}x${node.dead ? ', will not run again' : ''}`);
         lines.push(...chain(node).map(line => `    <- ${line}`));
     }
     if (lines.length === 1) {
@@ -172,5 +234,28 @@ export function changes(fn) {
         return log.join('\n') || 'nothing has updated';
     } finally {
         log = undefined;
+    }
+}
+
+/**
+ * Run the function and list what has taken the most time because of it: effects and computeds with their own time,
+ * without the time of what they have run inside
+ */
+export function slowest(fn, limit = 10) {
+    flush();
+    costs = new Map();
+    try {
+        fn();
+        flush();
+        let list = [...costs].sort((a, b) => b[1][0] - a[1][0]);
+        let total = list.reduce((sum, [, cost]) => sum + cost[0], 0);
+        let count = list.reduce((sum, [, cost]) => sum + cost[1], 0);
+        let ms = time => time.toFixed(1) + ' ms';
+        return [
+            `${ms(total)} in ${count} runs of ${list.length} effects and computeds`,
+            ...list.slice(0, limit).map(([node, cost]) => `  ${ms(cost[0])}, ${cost[1]}x: ${title(node)}`)
+        ].join('\n');
+    } finally {
+        costs = undefined;
     }
 }

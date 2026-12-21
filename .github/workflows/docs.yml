@@ -6,6 +6,7 @@ on:
     paths:
       - docs/**
       - src/**
+      - AGENTS.md
       - .github/workflows/docs.yml
   workflow_dispatch:
 
@@ -31,6 +32,8 @@ jobs:
           mkdir _site
           cp -R docs/. _site
           cp -R src _site/src
+          # The documentation as plain text for language models, llms.txt links to it
+          cp AGENTS.md _site/llms-full.txt
           sed -i "s#'../src/index.js'#'./src/index.js'#" _site/main.js
           grep -q "'./src/index.js'" _site/main.js
       - uses: actions/upload-pages-artifact@v4

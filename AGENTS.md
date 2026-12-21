@@ -495,23 +495,40 @@ With `import 'lowrender/dev'` as the first import:
 - mistakes from the table above are reported with the file and the line;
 - `changes(fn)` runs the function and returns a text with everything that has updated and because of what;
 - `why(element)` returns a text with the properties of the element that can update, how many times they did, and
-  the chain of signals that has changed them last.
+  the chain of signals that has changed them last;
+- `slowest(fn, limit = 10)` runs the function and returns a text with the effects and the computeds that have taken
+  the most time, with their own time and the number of runs.
 
 ```js no-run
-import {changes, why} from 'lowrender/dev';
+import {changes, slowest, why} from 'lowrender/dev';
 
-console.log(changes(() => state.count++));
-// p text (Counter.js:12)
-//     <- signal "count" (Counter.js:5) set to 1 from 0 at Counter.js:30
+console.log(changes(() => document.querySelector('.add').click()));
+// p text (Counter.js:12) in App > Counter
+//     <- signal "count" (Counter.js:5) set to 1 from 0 at Counter.js:30, on click of button.add
 
 console.log(why(document.querySelector('.counter')));
 // div.counter
-//   class (Counter.js:10) ran 2x
-//     <- signal "count" (Counter.js:5) set to 6 from 4 at Counter.js:30
+//   class (Counter.js:10) in App > Counter ran 2x
+//     <- signal "count" (Counter.js:5) set to 6 from 4 at Counter.js:30, by effect (Counter.js:28)
+
+console.log(slowest(() => state.count++));
+// 0.4 ms in 3 runs of 3 effects and computeds
+//   0.3 ms, 1x: computed (Counter.js:7) in App > Counter
+//   0.1 ms, 1x: p text (Counter.js:12) in App > Counter
 ```
 
+How to read a line:
+
+- `(Counter.js:12)` is where it was created, `in App > Counter` are the components it was created in, the
+  outermost first. A component is a function whose name starts with a capital letter, so name components that way;
+- a write ends with who has made it: `on click of button.add` is the event that was being handled and its element,
+  `by effect (...)` is the effect that was running, `outside events and effects` is a timer, a promise or the code
+  that runs when the page loads;
+- the time in `slowest()` is the own time of an effect or a computed, without what it has run inside. Times
+  under 0.1 ms are shown as 0.0: browsers round the clock.
+
 When something does not update, call `why()` on the element. "nothing in this element can change" means that the
-value was given without a function.
+value was given without a function. When an action is slow, call `slowest()` with it.
 
 ## Tests
 
