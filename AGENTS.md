@@ -562,6 +562,23 @@ console.assert(host.childNodes.length === 0);
 
 A computed is calculated at most once per pass, and nobody sees a mix of old and new values.
 
+## Error codes
+
+The texts of the errors are in dev mode, without it an error has only its code: `lowrender: error 3`. Import
+`lowrender/dev` to see the text with the details.
+
+| Code | Error |
+|---|---|
+| 1 | A function among the children returns an element. Use `when()`, `swap()` or `each()` |
+| 2 | An object is given as a child, usually a signal without `.value` |
+| 3 | `each()` got the same key twice |
+| 4 | An argument of `template()` is used not as a child or a property |
+| 5 | `template()` does not make one element, or something in it can change without being an argument |
+| 6 | An argument of `template()` is given to an element that is not in the template |
+| 7 | A computed reads itself |
+| 8 | An effect keeps running, it changes a signal that it reads |
+| 9 | `onCleanup()` is called outside of `mount()`, `computed()` and `effect()` |
+
 ## What is not here
 
 - Server rendering and hydration

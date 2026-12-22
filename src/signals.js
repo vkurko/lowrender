@@ -14,6 +14,11 @@ import {createReactiveSystem} from './system.js';
 // Filled by dev.js, the hooks are not called in production
 export const dev = {};
 
+/** Only dev mode has the texts of the errors, see AGENTS.md for the codes */
+export function fail(code, details) {
+    return new Error(dev.explain?.(code, details) ?? `lowrender: error ${code}`);
+}
+
 // Flags of a node, see ReactiveFlags in system.js
 const MUTABLE = 1;    // has a value that others depend on
 const WATCHING = 2;   // an effect that waits for changes and is not in a queue
@@ -147,7 +152,7 @@ class Computed extends Scope {
         }
         let {flags} = this;
         if (flags & RUNNING) {
-            throw new Error('lowrender: a computed reads itself');
+            throw fail(7);
         }
         if (
             flags & DIRTY ? !this.valid() :
@@ -472,9 +477,7 @@ export function flush() {
                 }
             }
             effect.flags |= WATCHING;
-            (errors ??= []).unshift(new Error(
-                `lowrender: an effect keeps running, it changes a signal that it reads${dev.describe?.(effect) ?? ''}`
-            ));
+            (errors ??= []).unshift(fail(8, effect));
             break;
         }
         try {
@@ -525,7 +528,7 @@ export function untrack(fn) {
 
 export function onCleanup(fn) {
     if (!owner) {
-        throw new Error('lowrender: onCleanup() is called outside of mount(), computed() and effect()');
+        throw fail(9);
     }
     owner.own(fn);
 }

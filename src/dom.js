@@ -1,7 +1,7 @@
 /**
  * DOM: real elements, created once. What can change is given as a function and is updated in place.
  */
-import {Scope, computed, currentScope, dev, renderEffect, signal, untrack} from './signals.js';
+import {Scope, computed, currentScope, dev, fail, renderEffect, signal, untrack} from './signals.js';
 
 /** let {div, button} = tags; div({class: 'a'}, 'text') */
 export const tags = new Proxy({}, {
@@ -62,9 +62,7 @@ function bindText(node, value, parent) {
     renderEffect(() => {
         let result = value();
         if (result instanceof Object) {
-            throw new Error(
-                'lowrender: a function among the children returns text. Use when(), swap() or each() for elements'
-            );
+            throw fail(1);
         }
         node.data = toText(result);
     }, parent, 'text');
@@ -137,7 +135,7 @@ function append(parent, child) {
     } else if (slots !== undefined && child instanceof Slot) {
         slots.push({index: child.index, node: parent.appendChild(text()), name: undefined, at: 0});
     } else if (child instanceof Object) {
-        throw new Error('lowrender: an object is given as a child. Read the .value of a signal in a function: () => x.value');
+        throw fail(2);
     } else if (toText(child)) {
         parent.appendChild(document.createTextNode(toText(child)));
     }
@@ -186,6 +184,11 @@ function remove({scope, first, last}) {
     }
 }
 
+function update({item, index}, value, i) {
+    item.value = value;
+    index.set(i);
+}
+
 /** Build the content again each time the value changes: swap(() => view.value, View => View()) */
 export function swap(value, content) {
     let start = text();
@@ -222,24 +225,42 @@ export function each(list, key, content) {
     let result = fragment();
     result.append(start, end);
     let scope = currentScope();
-    let blocks = new Map();
+    let keys = [];
+    let blocks = [];
     renderEffect(() => {
         let values = [...list()];
         untrack(() => {
-            let keys = values.map(key);
-            let unique = new Set(keys);
-            if (unique.size < keys.length) {
-                throw new Error(
-                    `lowrender: each() got the same key twice: ${String(keys.find((key, i) => keys.indexOf(key) < i))}`
-                );
-            }
-            let gone = [];
-            for (let [key, block] of blocks) {
-                if (!unique.has(key)) {
-                    gone.push(block);
+            let prevKeys = keys;
+            let prevBlocks = blocks;
+            let nextKeys = values.map(key);
+            let {length} = nextKeys;
+            let less = prevKeys.length - length;
+            if (length && less >= 0) {
+                // The usual case, nothing is added or moved: the start and the end of the list are the same
+                let from = 0;
+                let to = length;
+                while (from < to && nextKeys[from] === prevKeys[from]) {
+                    from++;
+                }
+                while (to > from && nextKeys[to - 1] === prevKeys[to - 1 + less]) {
+                    to--;
+                }
+                if (from === to) {
+                    let gone = blocks.splice(from, less);
+                    keys = nextKeys;
+                    gone.forEach(remove);
+                    blocks.forEach((block, i) => update(block, values[i], i));
+                    return;
                 }
             }
-            if (gone.length > 1 && gone.length === blocks.size) {
+            let unique = new Set(nextKeys);
+            if (unique.size < length) {
+                throw fail(3, nextKeys);
+            }
+            let places = new Map();
+            let gone = [];
+            prevKeys.forEach((key, i) => unique.has(key) ? places.set(key, i) : gone.push(prevBlocks[i]));
+            if (gone.length > 1 && !places.size) {
                 // Nothing stays: all the nodes are removed at once
                 for (let block of gone) {
                     block.scope.dispose();
@@ -251,15 +272,11 @@ export function each(list, key, content) {
             } else {
                 gone.forEach(remove);
             }
-            let next = new Map();
-            let order = keys.map((key, i) => {
-                let block = blocks.get(key);
-                if (block) {
-                    block.item.value = values[i];
-                    block.was = block.at;
-                    block.at = i;
-                    block.index.set(i);
-                } else {
+            let was = [];
+            let nextBlocks = nextKeys.map((key, i) => {
+                let place = places.get(key);
+                let block;
+                if (place === undefined) {
                     let item = signal(values[i]);
                     let index = new Index(i);
                     // Dev mode watches how the item is read
@@ -267,24 +284,25 @@ export function each(list, key, content) {
                     block = render(new Scope(scope), () => content(given, key, index));
                     block.item = item;
                     block.index = index;
-                    block.at = i;
-                    block.was = -1;
+                } else {
+                    block = prevBlocks[place];
+                    update(block, values[i], i);
                 }
-                next.set(key, block);
+                was[i] = place ?? -1;
                 return block;
             });
-            blocks = next;
+            keys = nextKeys;
+            blocks = nextBlocks;
             // The blocks that keep their order stay, the others are put between them, from the last to the first
-            let stay = increasing(order.map(block => block.was));
+            let stay = increasing(was);
             let after = end;
-            for (let i = order.length - 1; i >= 0; i--) {
-                let block = order[i];
-                let {first} = block;
-                if (block.was < 0) {
+            for (let i = length - 1; i >= 0; i--) {
+                let {node, first, last} = blocks[i];
+                if (was[i] < 0) {
                     // A new block, its nodes are still together
-                    after.parentNode.insertBefore(block.node, after);
+                    after.parentNode.insertBefore(node, after);
                 } else if (!stay.has(i)) {
-                    after.before(...nodesBetween(first, block.last));
+                    after.before(...nodesBetween(first, last));
                 }
                 after = first;
             }
@@ -303,7 +321,7 @@ class Slot {
     }
 
     [Symbol.toPrimitive]() {
-        throw new Error('lowrender: an argument of template() can only be given as a child or as a property');
+        throw fail(4);
     }
 }
 
@@ -326,9 +344,7 @@ export function template(content) {
     }
     if (scope.owned || !(root instanceof Element)) {
         scope.dispose();
-        throw new Error(
-            'lowrender: template() makes one element, and what changes in it is given in the arguments of the template'
-        );
+        throw fail(5);
     }
     // The step that leads to each node that is needed: from its parent or from the node before it
     let nodes = [root];
@@ -337,7 +353,7 @@ export function template(content) {
     let find = node => {
         let at = nodes.indexOf(node);
         if (!node) {
-            throw new Error('lowrender: an argument of template() is given to an element that is not in the template');
+            throw fail(6);
         }
         if (at < 0) {
             let before = node.previousSibling;

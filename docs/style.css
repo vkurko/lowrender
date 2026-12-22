@@ -577,6 +577,15 @@ pre {
     text-align: center;
 }
 
+.heat td.base {
+    background: none;
+    color: var(--muted);
+}
+
+.heat thead .base {
+    color: var(--muted);
+}
+
 .heat td.best {
     font-weight: 800;
 }

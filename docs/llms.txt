@@ -1,6 +1,6 @@
 # lowrender.js
 
-> A small UI library for widgets in the browser, about 4 KB. No compiler, no virtual DOM, no build step: components are functions that run once and return DOM elements, what changes is kept in signals. It is made to be written and debugged by coding agents.
+> A small UI library for widgets in the browser, less than 5 KB. No compiler, no virtual DOM, no build step: components are functions that run once and return DOM elements, what changes is kept in signals. It is made to be written and debugged by coding agents.
 
 ## Documentation
 
@@ -10,4 +10,4 @@
 ## Optional
 
 - [README](https://github.com/vkurko/lowrender/blob/main/README.md): where the library comes from and how it compares with other libraries in speed and size
-- [Source code](https://github.com/vkurko/lowrender/tree/main/src): about 1500 lines
+- [Source code](https://github.com/vkurko/lowrender/tree/main/src)

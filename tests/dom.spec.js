@@ -312,3 +312,28 @@ test('template() copies its content and sets the arguments, the result is the sa
         'no error'
     ]);
 });
+
+test('each() keeps the elements, the items and the indexes when items are removed or replaced', async ({page}) => {
+    let result = await page.evaluate(() => {
+        let make = ids => ids.map(id => ({id, name: 'n' + id}));
+        let list = signal(make([1, 2, 3, 4, 5, 6]));
+        let cleaned = [];
+        mount(root, () => tags.ul(each(() => list.value, item => item.id, (item, id, index) => {
+            onCleanup(() => cleaned.push(id));
+            return tags.li(() => `${index.value}${item.value.name}`);
+        })));
+        let ul = root.lastChild;
+        let step = (ids, suffix = '') => {
+            let before = new Map([...ul.children].map(el => [el.textContent.slice(2, 3), el]));
+            list.value = make(ids).map(item => ({...item, name: item.name + suffix}));
+            flush();
+            let kept = [...ul.children].every(el => !before.has(el.textContent.slice(2, 3)) || before.get(el.textContent.slice(2, 3)) === el);
+            return `${ul.textContent} ${kept} ${cleaned.splice(0).join()}`;
+        };
+        return [step([1, 2, 4, 5, 6]), step([2, 4, 5]), step([2, 4, 5], 'x'), step([5, 2]), step([5, 2, 7]), step([7]), step([])];
+    });
+    expect(result).toEqual([
+        '0n11n22n43n54n6 true 3', '0n21n42n5 true 1,6', '0n2x1n4x2n5x true ', '0n51n2 true 4', '0n51n22n7 true ',
+        '0n7 true 5,2', ' true 7'
+    ]);
+});

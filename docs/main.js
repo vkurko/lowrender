@@ -35,12 +35,13 @@ mount(document.getElementById('demo-cart'), Cart);
 // The colors of the table: from the fastest to the slowest in each row
 
 for (let row of document.querySelectorAll('.heat tbody tr')) {
-    let cells = [...row.querySelectorAll('td')];
+    // "No library" is only a reference, it has no color
+    let cells = [...row.querySelectorAll('td:not(.base)')];
     let values = cells.map(cell => Number(cell.textContent));
     let min = Math.min(...values);
-    let max = Math.max(...values);
     cells.forEach((cell, i) => {
-        cell.style.setProperty('--t', max > min ? ((values[i] - min) / (max - min)).toFixed(3) : 0);
+        // 0 is the fastest one, 1 is 1.5 times slower or more, so a small difference looks small
+        cell.style.setProperty('--t', Math.min(1, (values[i] / min - 1) / 0.5).toFixed(3));
         if (values[i] === min) {
             cell.classList.add('best');
         }

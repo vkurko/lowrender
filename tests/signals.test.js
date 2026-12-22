@@ -126,7 +126,7 @@ test('an endless loop is reported, the rest keeps working', () => {
     let b = signal(0);
     renderEffect(() => { if (b.value) a.value++; });
     b.value = 1;
-    expect(flush).toThrow('keeps running');
+    expect(flush).toThrow('lowrender: error 8');
     let fn = vi.fn(() => { b.value; });
     renderEffect(fn);
     b.value = 0;
@@ -223,7 +223,8 @@ test('effects run from the inside out, in the order of creation within a scope',
     expect(seen).toEqual([...order, ...order]);
 });
 
-test('a computed that nobody watches does not watch its sources, and is still correct', () => {
+// The published files have other names for the inner properties that watchers() reads
+test.skipIf(process.env.DIST)('a computed that nobody watches does not watch its sources, and is still correct', () => {
     let a = signal(1);
     let fn = vi.fn(() => a.value * 2);
     let b = computed(fn);

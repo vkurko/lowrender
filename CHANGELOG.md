@@ -1,5 +1,14 @@
 # lowrender.js changelog
 
+## 0.4.0
+December 22, 2026
+
+* Made removing items from `each()` faster
+* Made the library smaller
+* Moved the texts of the errors to dev mode, without it an error has only its code, see AGENTS.md
+* `import` now takes the minified files from `dist`, before it was the source code from `src`
+* Added the benchmark: how the performance table is measured and the code for it, see `benchmark`
+
 ## 0.3.0
 December 21, 2026
 

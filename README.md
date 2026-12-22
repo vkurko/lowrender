@@ -1,11 +1,7 @@
 # lowrender.js
 
-A small library for building widgets and embedded interfaces in the browser. No compiler, no virtual DOM, no build
-step: components are functions that run once and return real DOM elements, state is kept in signals, and only what
-depends on a changed signal is updated.
-
-It is made to be written and debugged by coding agents: one way to do each thing, nothing hidden by a compiler,
-mistakes reported with the fix, and debugging as text.
+A small library for building widgets in the browser. Components are functions that run once and return real DOM elements.
+No compiler, no virtual DOM. Made for coding agents.
 
 ```js
 import {computed, mount, signal, tags} from 'lowrender';
@@ -24,39 +20,40 @@ function Counter() {
 mount(document.body, Counter);
 ```
 
-- About 4 KB (brotli), no dependencies
+- Less than 5 KB (brotli), no dependencies
 - The whole API is 16 exports
-- Updates only the attribute or the text that has changed
-- `why(element)` tells as text what has changed an element, because of which signal and who has written it
+- Updates only the attributes and texts that use the changed signal
+- `why(element)` tells as text what has changed an element, and because of what
 
 ## Where it comes from
 
 lowrender was written for [EventCalendar](https://vkurko.github.io/calendar/), a drag & drop event calendar with
-resource and timeline views that is used on over 70,000 websites.
+resource and timeline views that is used on more than 70,000 websites.
 
-The calendar was built with Svelte. Over the last versions of Svelte the runtime that comes with every compiled
-component grew from 9 to 16 KB in the bundle of the calendar, while the code of the calendar stayed the same, and
-there was no way to leave out what the calendar did not use. At the same time most of the new code of the calendar
-started to be written with coding agents, which need a template language and a compiler much less than a person does.
+Up to version 5 it was built with Svelte. Between Svelte 5.35 and 5.61 the runtime in its bundle grew from 9 to 16 KB,
+and what the calendar did not use could not be left out.
 
-So the calendar was moved to a runtime of its own, with only what a widget needs. That runtime is this library.
-Version 6 of EventCalendar runs on it:
+By that time most of the code of the calendar was written with coding agents. A template language and a compiler save
+typing for a person, but an agent does not need that. It needs code that runs as it is written, and an answer in text
+when something goes wrong.
 
-| EventCalendar with all plugins | On Svelte 5.61 | On lowrender |
+lowrender was made for these two reasons: it has only what a widget needs, and it hides nothing from the agent. Version
+6 of the calendar runs on it.
+
+| EventCalendar with all plugins | Version 5.24 on Svelte 5.61 | Version 6.0 on lowrender 0.4 |
 |---|---|---|
-| The bundle, JavaScript, brotli | 43.6 KB | 26.2 KB |
-| Creating the week view with 800 events | 59 ms | 30 ms |
-| Creating the month view with 800 events | 49 ms | 25 ms |
-| Updating one event | 27 ms | 25 ms |
-| Destroying the calendar | 4.3 ms | 1.3 ms |
+| The bundle, JavaScript, brotli | 43.6 KB | 26.1 KB |
+| Creating the month view with 800 events | 106 ms | 71 ms |
+| Creating the week view with 800 events | 63 ms | 50 ms |
+| Creating the timeline of a month with 800 events | 131 ms | 91 ms |
+| Updating one event in the month view | 53 ms | 40 ms |
 
-The 480 tests of the calendar, written for the Svelte version, pass on lowrender without changes. So this is not
-a demo: the library is as large as a real application of that size needed it to be, and not larger.
+The time is for the first calendar on the page, from the click until it is painted. The 480 tests written for the Svelte
+version passed on lowrender without changes.
 
 ## Made for coding agents
 
-An agent does not look at the page, it reads text. In dev mode the library answers in text the two questions that
-take the most time when something is wrong: why did this update, and why did this not.
+Dev mode answers as text: why did this update, and why did this not.
 
 ```js no-run
 import {computed, mount, signal, tags, when} from 'lowrender';
@@ -137,48 +134,36 @@ The rest follows from the same idea:
 
 ## Performance
 
-The operations of [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark), in milliseconds.
-The implementations of the other libraries are taken from that project without changes.
+The operations of [js-framework-benchmark](https://github.com/krausest/js-framework-benchmark), in milliseconds, December 2026.
+[How it is measured](https://github.com/vkurko/lowrender/tree/main/benchmark)
 
-| | lowrender 0.2 | lowrender 0.2 with `template()` | Solid 2.0 | Svelte 5.62 | Preact 11 + Signals | VanJS 1.5 | ArrowJS 1.0 | No library |
-|---|---|---|---|---|---|---|---|---|
-| Create 1,000 rows | 17.2 | 16.2 | 16.4 | 16.3 | 18.6 | 16.9 | 13.1 | 12.7 |
-| Replace 1,000 rows | 16.1 | 15.2 | 15.6 | 16.3 | 21.8 | 22.6 | 21.1 | 16.4 |
-| Update every 10th row | 1.8 | 1.8 | 1.9 | 2.1 | 2.1 | 7.9 | 1.9 | 1.6 |
-| Select a row | 0.7 | 0.6 | 0.6 | 0.7 | 1.0 | 6.1 | 0.5 | 0.4 |
-| Swap two rows | 2.3 | 2.2 | 2.2 | 2.2 | 2.9 | 1.8 | 2.0 | 1.5 |
-| Remove a row | 2.2 | 2.3 | 2.1 | 2.0 | 3.6 | 9.1 | 2.1 | 1.8 |
-| Create 10,000 rows | 177 | 166 | 167 | 166 | 216 | 201 | 173 | 146 |
-| Append 1,000 rows to 1,000 | 16.8 | 16.1 | 15.3 | 15.0 | 19.9 | 23.8 | 19.2 | 17.3 |
-| Clear 1,000 rows | 1.7 | 1.7 | 1.8 | 2.0 | 3.0 | 1.7 | 1.9 | 1.4 |
-| The page, JavaScript, brotli | 4.3 KB | 4.6 KB | 21.0 KB | 14.3 KB | 8.3 KB | 1.7 KB | 7.0 KB | 1.4 KB |
-
-Solid and Svelte have a compiler that turns the markup of a row into a template, and a row is created as a copy of
-it. Without a compiler lowrender creates the elements one by one, which is about 5% slower for a thousand rows.
-For such places there is `template()`: the row is written the same way, is built once and is copied after that.
-With it lowrender creates rows as fast as the compiled frameworks, and updates them at the same speed in both cases.
-
-These are not the official results of that benchmark. Each number is the median of 10 runs in headless Chromium,
-each in a new page after the warm-up of the benchmark, from the click to the end of the layout: script, style and
-layout, without painting and without CPU throttling.
+| | lowrender 0.4 | Solid 2.0 | Svelte 5.63 | Preact 11.0 + Signals 2.3 | ArrowJS 1.0 | No library |
+|---|---|---|---|---|---|---|
+| Create 1,000 rows | 22.1 | 21.2 | 20.1 | 24.6 | 20.3 | 20.7 |
+| Replace 1,000 rows | 23.5 | 23.3 | 23.9 | 28.9 | 26.7 | 21.5 |
+| Update every 10th row | 11.1 | 11.9 | 12.6 | 11.8 | 12.9 | 10.6 |
+| Select a row | 3.8 | 4.8 | 6.4 | 4.7 | 4.3 | 3.4 |
+| Swap two rows | 13.8 | 13.5 | 14.2 | 15.5 | 14.1 | 11.7 |
+| Remove a row | 10.5 | 12.5 | 12.4 | 11.3 | 10.8 | 11.3 |
+| Create 10,000 rows | 214 | 209 | 219 | 258 | 233 | 197 |
+| Append 1,000 rows to 1,000 | 25.9 | 24.8 | 25.3 | 28.3 | 26.5 | 24.8 |
+| Clear 1,000 rows | 10.7 | 10.6 | 11.4 | 14.7 | 11.2 | 8.8 |
+| The page with its JavaScript, brotli | 4.8 KB | 19.8 KB | 13.1 KB | 8.3 KB | 7.9 KB | 1.8 KB |
 
 ## Documentation
 
-**[AGENTS.md](AGENTS.md)** is the complete documentation: the rules, the API, patterns, typical mistakes, debugging.
-It is written for the agent that writes the code, and it is in the package. Tell your agent to read it:
+**[AGENTS.md](AGENTS.md)** is the complete documentation. It comes with the package, and its examples are run by the tests.
+Tell your agent:
 
 ```
 Before writing code that uses lowrender, read node_modules/lowrender/AGENTS.md
 ```
 
-Every example in it is run by the tests of the library.
-
 ## When to use it
 
 For a widget, a calendar, a form, a panel inside a page.
 
-Not for a whole web site: there is no server rendering, no router, no animations. The list of what is missing is
-at the end of AGENTS.md.
+Not for a whole web site: there is no server rendering, no router, no animations.
 
 ## Development
 

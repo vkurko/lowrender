@@ -83,7 +83,7 @@ function inside(node) {
 
 /** A signal or a computed, not an effect */
 function isSource(node) {
-    return 'version' in node;
+    return /* @__KEY__ */ 'version' in node;
 }
 
 function chain(node) {
@@ -209,7 +209,21 @@ dev.item = item => new Proxy(item, {
     }
 });
 
-dev.describe = effect => `: ${name(effect)}\n${chain(effect).map(line => `    <- ${line}`).join('\n')}`;
+/** The texts of the errors, by their codes */
+const errors = {
+    1: () => 'a function among the children returns text. Use when(), swap() or each() for elements',
+    2: () => 'an object is given as a child. Read the .value of a signal in a function: () => x.value',
+    3: keys => `each() got the same key twice: ${String(keys.find((key, i) => keys.indexOf(key) < i))}`,
+    4: () => 'an argument of template() can only be given as a child or as a property',
+    5: () => 'template() makes one element, and what changes in it is given in the arguments of the template',
+    6: () => 'an argument of template() is given to an element that is not in the template',
+    7: () => 'a computed reads itself',
+    8: effect => 'an effect keeps running, it changes a signal that it reads: ' +
+        `${name(effect)}\n${chain(effect).map(line => `    <- ${line}`).join('\n')}`,
+    9: () => 'onCleanup() is called outside of mount(), computed() and effect()'
+};
+
+dev.explain = (code, details) => `lowrender: ${errors[code](details)}`;
 
 /** Why the element looks the way it does: its live properties, how many times and because of what they have updated */
 export function why(el) {
